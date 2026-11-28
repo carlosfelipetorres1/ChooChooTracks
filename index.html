@@ -52,6 +52,10 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #tray{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:flex;flex-wrap:wrap;justify-content:center;gap:7px;padding:16px 10px 10px;width:max-content;max-width:calc(100vw - 20px);z-index:15}
 .pbtn{width:72px;height:72px;border-radius:12px;background:var(--wood);box-shadow:inset 0 -4px 0 rgba(0,0,0,.15);position:relative;display:grid;place-items:center}
 .pbtn svg{width:66px;height:66px}
+.pbtn{touch-action:none}
+#dragPiece{position:fixed;width:88px;height:88px;margin:-44px 0 0 -44px;pointer-events:none;z-index:40;border-radius:14px;background:rgba(233,192,138,.85);box-shadow:0 10px 24px rgba(0,0,0,.35);transition:opacity .12s,transform .12s}
+#dragPiece svg{width:100%;height:100%}
+#dragPiece.snapped{opacity:.35;transform:scale(.7)}
 .pbtn.magic{background:linear-gradient(135deg,#b57bff,#ff6fb5 55%,#ffc21a);font-size:42px}
 .pbtn em{position:absolute;right:1px;bottom:-2px;font-style:normal;font-size:24px}
 .pbtn.nope,#tray.nope{animation:wob .35s}
@@ -148,6 +152,7 @@ h2{font-family:var(--f-display);font-weight:400;font-size:34px;line-height:1;mar
   <div id="tpl" class="plastic stripe" hidden>
     <button data-tpl="siding"><b>🔀</b>Loop + siding</button>
     <button data-tpl="bigy"><b>🌟</b>Big Y</button>
+    <button data-tpl="hill"><b>🌉</b>Bridge hill</button>
     <button data-tpl="loop"><b>⭕</b>Loop</button>
     <button data-tpl="empty"><b>🧹</b>Empty table</button>
   </div>
@@ -194,6 +199,6 @@ h2{font-family:var(--f-display);font-weight:400;font-size:34px;line-height:1;mar
 <div id="fx"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
-<script src="game.js"></script>
+<script src="game.js?v=3"></script>
 </body>
 </html>
