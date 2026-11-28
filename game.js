@@ -262,6 +262,7 @@ function relink(){
       A.P.links[A.k] = {p:B.P.id, c:B.k}; B.P.links[B.k] = {p:A.P.id, c:A.k};
     }
   }
+  refreshPillars();
 }
 const countLinks = () => pieces.reduce((n,P)=>n + P.links.filter(Boolean).length, 0) / 2;
 
@@ -273,7 +274,7 @@ function pillarSpots(P){
   return out;
 }
 // Each sample is a little column of space: track points reserve room for a train above them,
-// pillar points reserve the room under a raised track. Things only clash if the columns overlap.
+// (pillars are drawn under raised track but never block anything, see pillarFree)
 function samplePiece(P, trimEnds){
   const pts = [], ends = defOf(P).conns.map((_,k)=>worldConn(P,k));
   for(const path of defOf(P).paths){
@@ -283,8 +284,26 @@ function samplePiece(P, trimEnds){
       if(!trimEnds || ends.every(c=>Math.hypot(c.x-w.x, c.z-w.z) > .45)) pts.push({x:w.x, z:w.z, y0:w.y, y1:w.y+CLR});
     }
   }
-  for(const sp of pillarSpots(P)){ const w = lw(P, {x:sp.x, z:sp.z, a:0}); pts.push({x:w.x, z:w.z, y0:0, y1:sp.y-.25, pillar:true}); }
   return pts;
+}
+// Pillars never block track: a pillar steps aside when a lower track runs where it would stand,
+// so any track can go under a bridge as long as there is room for the train.
+function pillarFree(P, sp){
+  const w = lw(P, {x:sp.x, z:sp.z, a:0});
+  for(const O of pieces){
+    if(O === P) continue;
+    if(!O._pts) O._pts = samplePiece(O, true);
+    for(const b of O._pts) if(b.y0 < sp.y-.3 && Math.hypot(b.x-w.x, b.z-w.z) < .75) return false;
+  }
+  return true;
+}
+const standingPillars = P => pillarSpots(P).filter(sp=>pillarFree(P, sp));
+function refreshPillars(){
+  for(const P of pieces){
+    if(!P.mesh || !P.pillarG) continue;
+    const key = standingPillars(P).map(sp=>sp.x.toFixed(2)+','+sp.z.toFixed(2)).join('|');
+    if(key !== P._pkey) buildPillars(P);
+  }
 }
 const near = (a,b) => Math.hypot(a.x-b.x, a.z-b.z) < .78 && !(a.pillar && b.pillar) && a.y0 < b.y1-.1 && b.y0 < a.y1-.1;
 const levelsOK = P => defOf(P).conns.every(cn=>{ const l = (P.lv||0) + (cn.h||0); return l >= 0 && l <= MAXLV; }) && !((P.lv||0) > 0 && ['tunnel','bridge'].includes(P.type));
@@ -552,12 +571,19 @@ function elevatedMesh(P, g){
     g.add(new THREE.Mesh(ribbonGeo(path,0,TW+.12,-.24,0,true), deckM));
     for(const o of [-.6,.6]){ const r = new THREE.Mesh(ribbonGeo(path,o,.07,-.05,.3,true), railM); r.castShadow = true; g.add(r); }
   }
-  const base = -(P.lv||0)*LV;
-  for(const sp of pillarSpots(P)){
+  P.pillarG = new THREE.Group(); g.add(P.pillarG);
+  buildPillars(P);
+}
+function buildPillars(P){
+  const pg = P.pillarG; while(pg.children.length) pg.remove(pg.children[0]);
+  const base = -(P.lv||0)*LV, spots = standingPillars(P);
+  P._pkey = spots.map(sp=>sp.x.toFixed(2)+','+sp.z.toFixed(2)).join('|');
+  for(const sp of spots){
     const top = sp.y - .24, n = Math.max(1, Math.round(top/.42)), hh = top/n;
     for(let i=0;i<n;i++){
       const b = new THREE.Mesh(blockGeo, blockMs[i % blockMs.length]); b.scale.set(1, hh-.02, 1);
-      b.position.set(sp.x, base + hh*(i+.5), sp.z); b.rotation.y = i%2 ? .12 : -.08; b.castShadow = true; b.receiveShadow = true; g.add(b);
+      b.position.set(sp.x, base + hh*(i+.5), sp.z); b.rotation.y = i%2 ? .12 : -.08; b.castShadow = true; b.receiveShadow = true;
+      b.userData.pick = {kind:'piece', id:P.id}; pg.add(b);
     }
   }
 }
@@ -657,14 +683,16 @@ function rebuildMarkers(){
 }
 
 // ---------- ready-made tracks ----------
-const R4 = Array(4).fill({t:'curveR'});
+const R4 = Array(4).fill({t:'curveR'}), R2 = R4.slice(0,2), ST = n => Array(n).fill({t:'straight'});
 const TEMPLATES = {
   loop: [{t:'straight'},{t:'straight'},...R4,{t:'straight'},{t:'straight'},...R4],
   siding: [{t:'switchL'},{t:'straight'},...R4,{t:'straight'},{t:'straight'},...R4,
            {at:[0,2]},{t:'curveR'},{t:'station'},{t:'straight'},{t:'buffer'}],
   bigy: [{t:'buffer',k:0},{at:[0,0]},{t:'straight'},{t:'straight'},{t:'Y'},{t:'curveR'},{t:'station'},{t:'straight'},{t:'buffer'},
          {at:[3,2]},{t:'curveL'},{t:'tunnel'},{t:'bridge'},{t:'straight'},{t:'buffer'}],
-  hill: [{t:'station'},{t:'rampUp'},{t:'straight'},{t:'rampDown'},{t:'straight'},...R4,...Array(7).fill({t:'straight'}),...R4],
+  // a spiral that goes round twice and passes under its own bridge
+  hill: [{t:'station'},{t:'straight'},{t:'straight'},...R2,...ST(4),...R2,...ST(7),...R2,{t:'straight'},{t:'short'},...R2,
+         {t:'rampUp'},{t:'straight'},{t:'rampDown'},...R2,...R2,{t:'straight'},...R2,{t:'straight'},{t:'straight'},{t:'short'},...R2],
   empty: [],
 };
 function runTemplate(name){
