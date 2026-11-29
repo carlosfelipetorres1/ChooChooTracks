@@ -9,6 +9,7 @@ const {$, PI, LV, CARDEF, T, play, toast, confetti, tween, mat, B, CY, SP} = G;
 // ---------- level data ----------
 // route: pieces from the start station's open end, in order.
 //   S straight, H short, L/R curves, Y, UP/DN ramps = pieces the player builds (the solution);
+//   X:k = put piece X on by its connector k (Y:2 joins two tracks back into one), S*4 = four of them;
 //   @place = a given station-like place; #S etc. = a given (locked) piece; >i.c = continue from item i, connector c.
 // A buffer is added behind the start and after any place that ends a branch.
 // obs: [kind, x, z, r] in table units (the start station runs from x 0 to 2 along z 0; +z is toward the viewer).
@@ -30,7 +31,10 @@ const LEVELS = [
     obs:[['rock',8,0],['rock',9.4,.9],['rock',10.6,0],['tree',12.5,2.4],['tree',6,3]]},
   {icon:'🌉', route:'S S UP S DN S @town', counted:true, spare:{straight:1}, train:['steam','coach'], goals:[{reach:'town'}],
     extra:[{x:11, z:-5, out:PI/2, route:'#S #S #S #S #S'}]},
-  {icon:'🔀', route:'S Y R S @town >2.2 L S @farm', train:['diesel','caboose'], goals:[{reach:'town'}, {reach:'farm'}]},
+  // a passing loop: the Y splits to the town and the farm, a second Y joins them, and a given loop
+  // brings the train round again, so it never has to back up. Pick the other arrow at the Y next time.
+  {icon:'🔀', loop:true, route:'S #Y R S @town S R #Y:2 #R #R #S #R #R #S*9 #R #R #S #R #R >2.2 L S @farm S L',
+    train:['diesel','caboose'], goals:[{reach:'town'}, {reach:'farm'}]},
   {icon:'⛏️', route:'S @mine S R R S S L L S @factory', counted:true, spare:{straight:1}, train:['diesel','coal'],
     goals:[{cargo:'coal', from:'mine', to:'factory'}], obs:[['rock',11.5,0],['rock',13,1.2],['tree',14.5,.2],['tree',8,9]]},
   {icon:'🚏', route:'S @stop R R S @stop R R S @stop S @town', counted:true, spare:{straight:1}, train:['steam','coach','coach'],
@@ -45,20 +49,22 @@ function genLevel(L){
   const items = [], fixed = [], sol = [];
   const start = G.poseFor('station', 0, {x:0, z:0, out:0, lv:0}); start.place = 'start';
   items.push({P:start}); fixed.push(start);
-  fixed.push(G.poseFor('buffer', 0, G.worldConn(start, 0)));
+  if(!L.loop) fixed.push(G.poseFor('buffer', 0, G.worldConn(start, 0)));
   let cur = G.worldConn(start, 1), branchLen = 0;
   const endBranch = () => { const last = items[items.length-1]; if(branchLen && last.P.place) fixed.push(G.poseFor('buffer', 0, G.worldConn(last.P, 1))); };
   const walk = (route, allFixed) => {
-    for(const tk of route.split(/\s+/)){
+    const toks = route.split(/\s+/).flatMap(t=>{ const m = t.match(/^(.*)\*(\d+)$/); return m ? Array(+m[2]).fill(m[1]) : [t]; });
+    for(const tk of toks){
       if(tk[0] === '>'){ endBranch(); const [i, c] = tk.slice(1).split('.').map(Number); cur = G.worldConn(items[i].P, c); branchLen = 0; continue; }
       let type, place = null, fix = allFixed;
       if(tk[0] === '@'){ type = 'station'; place = tk.slice(1); fix = true; }
-      else if(tk[0] === '#'){ type = CODE[tk.slice(1)]; fix = true; }
-      else type = CODE[tk];
-      const P = G.poseFor(type, 0, cur); if(place) P.place = place;
+      else if(tk[0] === '#'){ type = tk.slice(1); fix = true; }
+      else type = tk;
+      let k = 0; if(!place){ const [c, kk] = type.split(':'); type = CODE[c]; k = +kk || 0; }
+      const P = G.poseFor(type, k, cur); if(place) P.place = place;
       items.push({P}); branchLen++;
-      if(fix) fixed.push(P); else sol.push({type, end:cur});
-      cur = G.worldConn(P, 1);
+      if(fix) fixed.push(P); else sol.push({type, k, end:cur});
+      cur = G.worldConn(P, k === 0 ? 1 : 0);
     }
     endBranch();
   };

@@ -944,7 +944,7 @@ function initChain(){
   // face whichever way has more track ahead, so the first push doesn't hit a buffer
   const room = seg => { let d = 0, s = seg; for(let k=0;k<20 && s && d<12;k++){ d += s.len; s = nextSeg(s); } return d; };
   const fwd = withLen({p:start.id, i:0, d:1}), back = withLen({p:start.id, i:0, d:-1});
-  T.segs = [room(back) > room(fwd) ? back : fwd]; T.total = T.segs[0].len; T.headS = T.total;
+  const rf = room(fwd), rb = room(back); T.segs = [rb > rf && rf < 12 ? back : fwd]; T.total = T.segs[0].len; T.headS = T.total;
   if(!extendBack()) moveBy(T.len - T.headS + .01);
 }
 function buildTrainMeshes(){
