@@ -16,11 +16,15 @@ const KEY = 'choo-tracks-v1';
 let saved = {};
 try{ saved = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){}
 let muted = !!saved.muted;
+// Arcade mode (arcade.js) plugs in here. While a level is open, the free-build layout is kept aside
+// (hooks.stash) so saving never overwrites it with the level's track.
+const hooks = {};
+const piecesData = () => pieces.map(P=>Object.assign({t:P.type, x:+P.x.toFixed(4), z:+P.z.toFixed(4), a:+P.a.toFixed(5), s:P.state}, P.f ? {f:P.f.map(n=>+n.toFixed(5))} : {}, P.lv ? {l:P.lv} : {}));
 function save(){
+  const st = hooks.stash ? hooks.stash() : null;
   try{ localStorage.setItem(KEY, JSON.stringify({
-    v: 2,
-    pieces: pieces.map(P=>Object.assign({t:P.type, x:+P.x.toFixed(4), z:+P.z.toFixed(4), a:+P.a.toFixed(5), s:P.state}, P.f ? {f:P.f.map(n=>+n.toFixed(5))} : {}, P.lv ? {l:P.lv} : {})),
-    train: trainCfg, muted })); }catch(e){}
+    v: 2, pieces: st ? st.pieces : piecesData(), train: st ? st.train : trainCfg, muted,
+    arcade: hooks.progress ? hooks.progress() : saved.arcade })); }catch(e){}
 }
 
 // ---------- sound (synthesised, no files) ----------
@@ -307,8 +311,10 @@ function refreshPillars(){
 }
 const near = (a,b) => Math.hypot(a.x-b.x, a.z-b.z) < .78 && !(a.pillar && b.pillar) && a.y0 < b.y1-.1 && b.y0 < a.y1-.1;
 const levelsOK = P => defOf(P).conns.every(cn=>{ const l = (P.lv||0) + (cn.h||0); return l >= 0 && l <= MAXLV; }) && !((P.lv||0) > 0 && ['tunnel','bridge'].includes(P.type));
+let obstaclePts = [];   // columns of space taken by rocks, ponds, houses (arcade levels)
 function overlaps(P){
   const mine = samplePiece(P, true);
+  for(const a of mine) for(const b of obstaclePts) if(near(a,b)) return true;
   for(const O of pieces){
     if(!O._pts) O._pts = samplePiece(O, true);
     for(const a of mine) for(const b of O._pts) if(near(a,b)) return true;
@@ -328,6 +334,7 @@ function nearestOpen(x,z){
 }
 
 function addPiece(type, k=0, force=false, silent=false, firstAt=null){
+  if(hooks.canAdd && !hooks.canAdd(type)){ if(!silent){ play('boop'); const tr = $('tray'); tr.classList.remove('nope'); void tr.offsetWidth; tr.classList.add('nope'); } return false; }
   let P;
   if(!pieces.length || firstAt) P = poseFor(type, k, firstAt || {x:0,z:0,out:0,lv:0});
   else { if(!validEnd(active)) return false; P = poseFor(type, k, worldConn(pieceMap.get(active.p), active.c)); }
@@ -335,6 +342,7 @@ function addPiece(type, k=0, force=false, silent=false, firstAt=null){
   P.id = nextId++;
   const end = active, before = countLinks();
   pieces.push(P); pieceMap.set(P.id, P); relink();
+  if(hooks.added) hooks.added(P);
   const closed = pieces.length > 1 && countLinks() - before > 1;
   history.push({id:P.id, end, k, type, at:firstAt});
   const opens = DEF[type].conns.map((_,i)=>i).filter(i=>i!==k && !P.links[i]);
@@ -396,6 +404,7 @@ function pointGrid(skip){
   const g = new Map(), key = (x,z) => Math.floor(x) + ',' + Math.floor(z);
   const add = pts => { for(const p of pts){ const k = key(p.x,p.z); (g.get(k) || g.set(k,[]).get(k)).push(p); } };
   for(const P of pieces){ if(skip.has(P.id)) continue; if(!P._pts) P._pts = samplePiece(P, true); add(P._pts); }
+  add(obstaclePts);
   return { hit(pts){ for(const a of pts){ const cx = Math.floor(a.x), cz = Math.floor(a.z);
     for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){ const l = g.get((cx+i)+','+(cz+j)); if(l) for(const b of l) if(near(a,b)) return true; } } return false; } };
 }
@@ -449,7 +458,7 @@ function planCompletion(){
       const res = searchFrom(end, chain.slice(), best ? best.cost : 1e9);
       if(res && (!best || res.cost < best.cost)) best = res;
       const P = pieceMap.get(end.p);
-      if(!P || !REBUILDABLE.has(P.type) || defOf(P).conns.length !== 2) break;
+      if(!P || P.locked || !REBUILDABLE.has(P.type) || defOf(P).conns.length !== 2) break;
       const L = P.links[1-end.c]; if(!L) break;
       chain.push(P); end = {p:L.p, c:L.c};
     }
@@ -457,6 +466,7 @@ function planCompletion(){
   return best;
 }
 function magicConnect(){
+  if(hooks.magic && !hooks.magic()){ play('boop'); return false; }
   const plan = planCompletion();
   if(!plan){ play('boop'); const tr = $('tray'); tr.classList.remove('nope'); void tr.offsetWidth; tr.classList.add('nope'); return false; }
   const removed = plan.removed.map(P=>({type:P.type, x:P.x, z:P.z, a:P.a, state:P.state, f:P.f, lv:P.lv||0}));
@@ -473,6 +483,7 @@ function magicConnect(){
 }
 const w0of = e => { const P = pieceMap.get(e.p); return P ? worldConn(P, e.c) : {x:0, z:0}; };
 function removePiece(P, silent){
+  if(hooks.removed) hooks.removed(P);
   if(P.mesh){ trackGroup.remove(P.mesh); disposeTree(P.mesh); }
   pieces = pieces.filter(x=>x!==P); pieceMap.delete(P.id);
   pieces.forEach(O=>{ O._pts = null; }); relink();
@@ -513,6 +524,7 @@ function turnLast(){
   }
 }
 function erase(P){
+  if(P.locked){ play('boop'); if(P.mesh) tween(.35, t=>{ P.mesh.position.x = P.x + Math.sin(t*30)*.08*(1-t); }); return; }
   history = history.filter(h=>h.id!==P.id);
   const pos = {x:P.x, z:P.z};
   removePiece(P, true);
@@ -605,7 +617,8 @@ function addPeople(P){
 }
 function decoMesh(P, g){
   const d = defOf(P).deco;
-  if(d === 'station'){
+  if(d === 'station' && P.place && hooks.placeMesh){ hooks.placeMesh(P, g); }
+  else if(d === 'station'){
     B(g,2,.32,.8,mat('#cfd8dc'),1,.16,-.95);
     B(g,2,.04,.12,mat('#ffc21a'),1,.33,-.6);
     for(const x of [.3,1.7]) CY(g,.05,.05,1.1,mat('#8d6e63'),x,.87,-1.15,8);
@@ -680,6 +693,7 @@ function rebuildMarkers(){
     const isA = active && active.p===e.p && active.c===e.c;
     markerGroup.add(marker(worldConn(pieceMap.get(e.p), e.c), isA, e));
   }
+  if(hooks.changed) hooks.changed();
 }
 
 // ---------- ready-made tracks ----------
@@ -763,19 +777,21 @@ const BUILD = {
     CY(g,.08,.1,.14,m,0,y+.92,0); wheelSet(g,-.33,.12,DK()); wheelSet(g,.33,.12,DK()); return g; },
   logs(c){ const g=G(1.2), m=mat(c), y=TH; base(g,1.2);
     B(g,1.12,.07,.58,m,0,y+.3,0);
-    for(const [z,yy] of [[-.15,.43],[.15,.43],[0,.62]]){ CX(g,.12,1.0,mat('#8b5a2b'),0,y+yy,z,12); CX(g,.095,1.03,mat('#e2b07a'),0,y+yy,z,12); }
+    g.userData.cargo = [];
+    for(const [z,yy] of [[-.15,.43],[.15,.43],[0,.62]]){ g.userData.cargo.push(CX(g,.12,1.0,mat('#8b5a2b'),0,y+yy,z,12), CX(g,.095,1.03,mat('#e2b07a'),0,y+yy,z,12)); }
     for(const x of [-.5,.5]) for(const z of [-.3,.3]) CY(g,.025,.025,.5,DK(),x,y+.55,z,6);
     wheelSet(g,-.33,.12,DK()); wheelSet(g,.33,.12,DK()); return g; },
   coal(c){ const g=G(1.1), m=mat(c), y=TH; base(g,1.1);
     B(g,1.0,.08,.56,DK(),0,y+.3,0);
     for(const z of [-.28,.28]) B(g,1.0,.34,.04,m,0,y+.5,z); for(const x of [-.5,.5]) B(g,.04,.34,.56,m,x,y+.5,0);
-    const lump = new THREE.DodecahedronGeometry(.11);
-    for(const [x,z] of [[-.3,-.1],[-.1,.12],[.1,-.12],[.3,.1],[0,0],[-.32,.15],[.32,-.15]]){ const o=new THREE.Mesh(lump,mat('#1d1d22')); o.position.set(x,y+.62,z); g.add(o); }
+    const lump = new THREE.DodecahedronGeometry(.11); g.userData.cargo = [];
+    for(const [x,z] of [[-.3,-.1],[-.1,.12],[.1,-.12],[.3,.1],[0,0],[-.32,.15],[.32,-.15]]){ const o=new THREE.Mesh(lump,mat('#1d1d22')); o.position.set(x,y+.62,z); g.add(o); g.userData.cargo.push(o); }
     wheelSet(g,-.3,.12,DK()); wheelSet(g,.3,.12,DK()); return g; },
   animals(c){ const g=G(1.2), m=mat(c), y=TH; base(g,1.2);
     B(g,1.12,.06,.56,m,0,y+.3,0);
     for(const yy of [.42,.56,.7]){ for(const z of [-.28,.28]) B(g,1.12,.07,.03,m,0,y+yy,z); for(const x of [-.55,.55]) B(g,.03,.07,.56,m,x,y+yy,0); }
-    for(const x of [-.28,.28]){ SP(g,.16,mat('#ffffff',{roughness:1}),x,y+.5,0,1.35,1,1); SP(g,.08,DK(),x+.24,y+.58,0); }
+    g.userData.cargo = [];
+    for(const x of [-.28,.28]){ g.userData.cargo.push(SP(g,.16,mat('#ffffff',{roughness:1}),x,y+.5,0,1.35,1,1), SP(g,.08,DK(),x+.24,y+.58,0)); }
     wheelSet(g,-.33,.12,DK()); wheelSet(g,.33,.12,DK()); return g; },
   carrier(c){ const g=G(1.3), m=mat(c), y=TH; base(g,1.3);
     B(g,1.22,.06,.56,m,0,y+.3,0);
@@ -924,7 +940,7 @@ function moveBy(dl){
   return blocked;
 }
 function initChain(){
-  const start = pieces.find(P=>P.type==='station') || pieces.find(P=>defOf(P).paths[0].len > .9) || pieces[0];
+  const start = (hooks.startPiece && hooks.startPiece()) || pieces.find(P=>P.type==='station') || pieces.find(P=>defOf(P).paths[0].len > .9) || pieces[0];
   // face whichever way has more track ahead, so the first push doesn't hit a buffer
   const room = seg => { let d = 0, s = seg; for(let k=0;k<20 && s && d<12;k++){ d += s.len; s = nextSeg(s); } return d; };
   const fwd = withLen({p:start.id, i:0, d:1}), back = withLen({p:start.id, i:0, d:-1});
@@ -1028,7 +1044,7 @@ let paxCount = 0, stopT = 0, boardedHere = false;
 const hoppers = [];
 function stationStep(dt){
   for(const P of pieces){
-    if(!P.people || P.people.length) continue;
+    if(!P.people || P.people.length || P.place) continue;
     P.paxCD = (P.paxCD || 0) - dt;
     if(P.paxCD <= 0 && !T.cars.some(c=>c.pid===P.id)) addPeopleBack(P);
   }
@@ -1044,6 +1060,7 @@ function stationStep(dt){
   if(Math.abs(T.speed) < .05) stopT += dt; else { stopT = 0; boardedHere = false; }
   if(stopT > .4 && !boardedHere){
     boardedHere = true;
+    if(hooks.stopped) hooks.stopped();
     for(const car of T.cars){
       const P = pieceMap.get(car.pid);
       if(!P || !P.people || !P.people.length) continue;
@@ -1151,6 +1168,7 @@ function driveStep(dt){
   updateSmoke(dt);
   stationStep(dt);
   updateChooser();
+  if(hooks.driveTick) hooks.driveTick(dt);
   driveCam(dt, false);
 }
 
@@ -1426,6 +1444,7 @@ function setMode(m){
     engine.stop(); engine.start(trainCfg[0].type); lastLocoPid = null;
     stopT = 0; boardedHere = false;
   }
+  if(hooks.modeChanged) hooks.modeChanged(m);
 }
 document.querySelectorAll('#tabs [data-mode]').forEach(b=>tap(b, ()=>{ if(b.dataset.mode !== mode){ play('click'); setMode(b.dataset.mode); } }));
 
@@ -1500,5 +1519,18 @@ function load(){
 setMuteIcon(); resize(); load(); setMode('build');
 requestAnimationFrame(t=>{ last = t; requestAnimationFrame(loop); });
 // debug handle for testing in a browser console
-window.__choo = {T, cam, rig, SFX, engine, pieces:()=>pieces, setMode, runTemplate, addPiece, pieceMap, magicConnect, openEnds, undo, findBridge, worldConn, bezPath, tightestRadius, overlaps, setActive:e=>{ active = e; rebuildMarkers(); }, step:(n=1,dt=1/30)=>{ for(let i=0;i<n;i++){ const now = last + dt*1000; frame(now); } }};
+window.__choo = {hooks, fit, T, cam, rig, SFX, engine, pieces:()=>pieces, setMode, runTemplate, addPiece, pieceMap, magicConnect, openEnds, undo, findBridge, worldConn, bezPath, tightestRadius, overlaps, setActive:e=>{ active = e; rebuildMarkers(); }, step:(n=1,dt=1/30)=>{ for(let i=0;i<n;i++){ const now = last + dt*1000; frame(now); } }};
+// Arcade mode lives in arcade.js (loaded first). It gets this small window into the game.
+if(window.chooArcade) window.chooArcade({
+  hooks, $, PI, Q, rand, pick, clamp, LV, DEF, CARDEF, T, scene, B, CY, CX, SP, mat, person, addPeople, tween, toast, confetti, play,
+  poseFor, worldConn, lw, near, relink, buildPieceMesh, clearAll, rebuildMarkers, openEnds, fit, setMode, save, piecesData,
+  removePiece, addPiece, updateLever, disposeTree, magicConnect,
+  get pieces(){ return pieces; }, get pieceMap(){ return pieceMap; }, get mode(){ return mode; },
+  get nextId(){ return nextId; }, set nextId(v){ nextId = v; },
+  get active(){ return active; }, set active(v){ active = v; },
+  set history(v){ history = v; },
+  get trainCfg(){ return trainCfg; }, set trainCfg(v){ trainCfg = v; },
+  get paxCount(){ return paxCount; }, set paxCount(v){ paxCount = v; $('paxN').textContent = v; },
+  set obstaclePts(v){ obstaclePts = v; },
+});
 })();

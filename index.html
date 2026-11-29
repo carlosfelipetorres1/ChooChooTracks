@@ -122,6 +122,39 @@ h2{font-family:var(--f-display);font-weight:400;font-size:34px;line-height:1;mar
 .pbtn.nope,#strip.nope{animation-name:wob2}
 @keyframes wob2{25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
 @keyframes pulse{50%{transform:scale(1.15)}}
+/* arcade */
+body.arcade .free-only, body.arcade #tabs [data-mode=garage]{display:none!important}
+body:not(.arcade) .arc-only{display:none!important}
+#tabs .sep{width:2px;margin:6px 4px;background:var(--edge);border-radius:2px}
+#tabs #bArc{color:var(--hazard)}
+#tabs button.pulse{animation:glow 1s ease-in-out infinite}
+@keyframes glow{50%{background:#3ddc84;color:#10240f}}
+#goals{position:fixed;top:calc(env(safe-area-inset-top,0px) + 92px);left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:14;pointer-events:none}
+.goal{display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:14px;background:var(--plastic);border:3px solid var(--edge);font-size:30px;line-height:1;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+.goal b{font-family:var(--f-display);font-weight:400;font-size:20px;color:var(--text)}
+.goal.link{border-color:#3ddc84}
+.goal.done{background:#3ddc84;border-color:#1f9d55}
+.goal.done::after{content:"✅";font-size:24px}
+.goal .got{filter:drop-shadow(0 0 6px #ffc21a);animation:pulse .6s}
+.pbtn .cnt{position:absolute;left:-6px;top:-8px;min-width:30px;height:30px;padding:0 6px;border-radius:15px;background:var(--hazard);color:#1a1a1a;font-family:var(--f-display);font-size:17px;line-height:30px;text-align:center;box-shadow:0 2px 0 #a37800}
+.pbtn.empty{opacity:.35;filter:grayscale(1)}
+#lvGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media (max-width:700px){#lvGrid{grid-template-columns:repeat(3,1fr)}}
+.lv{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px 10px;border-radius:16px;background:var(--plastic-2);border:3px solid var(--edge)}
+.lv b{position:absolute;left:10px;top:6px;font-family:var(--f-display);font-weight:400;font-size:22px;color:var(--hazard)}
+.lv i{font-style:normal;font-size:54px;line-height:1.2}
+.lv span{font-size:20px;letter-spacing:2px}
+.lv em, #doneStars span:not(.on){font-style:normal;filter:grayscale(1) brightness(.45)}
+.lv.locked{opacity:.5}
+.lv.cur{border-color:var(--hazard)}
+.lv:active{transform:translateY(2px) scale(.96)}
+.mapbtns{display:flex;gap:10px;align-items:center}
+.donep{width:min(560px,100%);text-align:center}
+#doneStars{display:flex;justify-content:center;gap:10px;font-size:88px;margin:8px 0 20px}
+#doneStars span{animation:starIn .5s both}
+@keyframes starIn{from{transform:scale(0) rotate(-90deg);opacity:0}to{transform:none;opacity:1}}
+.donebtns{display:flex;justify-content:center;gap:18px}
+.iconbtn.go{background:#3ddc84;border-color:#1f9d55}
 @keyframes popin{from{opacity:0;transform:translate(-50%,20px)}to{opacity:1;transform:translate(-50%,0)}}
 </style>
 </head>
@@ -132,7 +165,10 @@ h2{font-family:var(--f-display);font-weight:400;font-size:34px;line-height:1;mar
   <button data-mode="build" class="on"><i>🛤️</i>Build</button>
   <button data-mode="garage"><i>🚂</i>Train</button>
   <button data-mode="drive"><i>🕹️</i>Drive</button>
+  <span class="sep"></span>
+  <button id="bArc"><i>🏆</i>Arcade</button>
 </nav>
+<div id="goals" class="arc-only"></div>
 <button id="mute" class="iconbtn" aria-label="Sound on or off">🔊</button>
 
 <!-- BUILD -->
@@ -141,8 +177,10 @@ h2{font-family:var(--f-display);font-weight:400;font-size:34px;line-height:1;mar
     <button id="bUndo" class="iconbtn" aria-label="Undo">↩️</button>
     <button id="bTurn" class="iconbtn" aria-label="Turn the last piece">🔄</button>
     <button id="bErase" class="iconbtn" aria-label="Eraser">🧽</button>
-    <button id="bTpl" class="iconbtn" aria-label="Ready-made tracks">📋</button>
-    <button id="bClear" class="iconbtn" aria-label="Clear everything">🗑️</button>
+    <button id="bTpl" class="iconbtn free-only" aria-label="Ready-made tracks">📋</button>
+    <button id="bClear" class="iconbtn free-only" aria-label="Clear everything">🗑️</button>
+    <button id="bRetry" class="iconbtn arc-only" aria-label="Start the level again">🔁</button>
+    <button id="bMap" class="iconbtn arc-only" aria-label="Level map">🗺️</button>
   </div>
   <div class="col right" id="zoomCol">
     <button id="bZoomIn" class="iconbtn" aria-label="Zoom in">➕</button>
@@ -195,10 +233,32 @@ h2{font-family:var(--f-display);font-weight:400;font-size:34px;line-height:1;mar
   </div>
 </div>
 
+<!-- ARCADE -->
+<div class="overlay" id="arcMap" hidden>
+  <div class="panel plastic stripe">
+    <div class="ghead">
+      <div><div class="eyebrow">Arcade</div><h2>Levels</h2></div>
+      <div class="mapbtns"><button id="mapFree" class="btn">🛤️ Free build</button><button id="mapClose" class="iconbtn" aria-label="Close">✕</button></div>
+    </div>
+    <div id="lvGrid"></div>
+  </div>
+</div>
+<div class="overlay" id="arcDone" hidden>
+  <div class="panel plastic stripe donep">
+    <div id="doneStars"></div>
+    <div class="donebtns">
+      <button id="dMap" class="iconbtn big" aria-label="Level map">🗺️</button>
+      <button id="dRetry" class="iconbtn big" aria-label="Play again">🔁</button>
+      <button id="dNext" class="iconbtn big go" aria-label="Next level">▶</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 <div id="fx"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
-<script src="game.js?v=4"></script>
+<script src="arcade.js?v=1"></script>
+<script src="game.js?v=5"></script>
 </body>
 </html>
