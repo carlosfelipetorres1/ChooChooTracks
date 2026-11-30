@@ -43,6 +43,26 @@ const LEVELS = [
     goals:[{cargo:'animals', from:'farm', to:'market'}], obs:[['pond',13,0,1.5],['pond',13,-3.2,1.5],['pond',13,3.2,1.5]]},
   {icon:'⭐', route:'S @stop S R R @forest S R R S @sawmill S @town', counted:true, spare:{straight:1}, train:['diesel','coach','logs'],
     goals:[{people:'town'}, {cargo:'logs', from:'forest', to:'sawmill'}], obs:[['house',6,5],['tree',3,4.5]]},
+  // ---- more levels ----
+  // close the circle: four curves turn the train right round, so both long sides must be the same length
+  {icon:'🎡', loop:true, route:'S S R R R R @stop S @town R R R R', counted:true, spare:{straight:1}, train:['steam','coach'],
+    goals:[{people:'town'}], obs:[['pond',4,2.83,1.4]]},
+  {icon:'🏞️', route:'S L L R R S S R R L L S @town', train:['diesel','coach'], goals:[{reach:'town'}],
+    obs:[['pond',12,0,2.3],['tree',8,1.5],['tree',19.5,-3],['tree',12,-9]]},
+  {icon:'🛤️', route:'S @forest S UP S DN S @sawmill', counted:true, spare:{straight:1}, train:['diesel','logs'],
+    goals:[{cargo:'logs', from:'forest', to:'sawmill'}], extra:[{x:13, z:-5, out:PI/2, route:'#S*5'}]},
+  {icon:'👨‍👩‍👧', route:'S @stop S L L S @stop S R R S @stop S @farm', counted:true, spare:{straight:1}, train:['steam','coach','coach'],
+    goals:[{people:'farm'}], obs:[['tree',13,-2],['tree',14.5,-4]]},
+  {icon:'🏭', route:'S @forest S @sawmill S R R S @mine S @factory', counted:true, spare:{straight:1}, train:['diesel','logs','coal'],
+    goals:[{cargo:'logs', from:'forest', to:'sawmill'}, {cargo:'coal', from:'mine', to:'factory'}], obs:[['rock',15,-1.5],['tree',16.5,0]]},
+  // one long bridge over two railways
+  {icon:'🌁', route:'S S UP S S S DN S @town', counted:true, spare:{straight:1}, train:['bullet'], goals:[{reach:'town'}],
+    extra:[{x:11, z:-5, out:PI/2, route:'#S*5'}, {x:15, z:-5, out:PI/2, route:'#S*5'}]},
+  {icon:'🐄', route:'S @stop S R R @farm S L L S @market', counted:true, spare:{straight:1}, train:['steam','coach','animals'],
+    goals:[{people:'market'}, {cargo:'animals', from:'farm', to:'market'}], obs:[['pond',14,3,1.6]]},
+  {icon:'🏆', route:'S @mine S UP S DN S @factory S R R S @stop S L L S @town', counted:true, spare:{straight:1}, train:['diesel','coal','coach'],
+    goals:[{cargo:'coal', from:'mine', to:'factory'}, {people:'town'}], extra:[{x:13, z:-5, out:PI/2, route:'#S*5'}],
+    obs:[['house',26,-2.5],['tree',22,5]]},
 ];
 
 function genLevel(L){
