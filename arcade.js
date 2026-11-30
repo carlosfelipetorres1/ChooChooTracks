@@ -43,26 +43,34 @@ const LEVELS = [
     goals:[{cargo:'animals', from:'farm', to:'market'}], obs:[['pond',13,0,1.5],['pond',13,-3.2,1.5],['pond',13,3.2,1.5]]},
   {icon:'⭐', route:'S @stop S R R @forest S R R S @sawmill S @town', counted:true, spare:{straight:1}, train:['diesel','coach','logs'],
     goals:[{people:'town'}, {cargo:'logs', from:'forest', to:'sawmill'}], obs:[['house',6,5],['tree',3,4.5]]},
-  // ---- more levels ----
-  // close the circle: four curves turn the train right round, so both long sides must be the same length
-  {icon:'🎡', loop:true, route:'S S R R R R @stop S @town R R R R', counted:true, spare:{straight:1}, train:['steam','coach'],
-    goals:[{people:'town'}], obs:[['pond',4,2.83,1.4]]},
-  {icon:'🏞️', route:'S L L R R S S R R L L S @town', train:['diesel','coach'], goals:[{reach:'town'}],
-    obs:[['pond',12,0,2.3],['tree',8,1.5],['tree',19.5,-3],['tree',12,-9]]},
-  {icon:'🛤️', route:'S @forest S UP S DN S @sawmill', counted:true, spare:{straight:1}, train:['diesel','logs'],
-    goals:[{cargo:'logs', from:'forest', to:'sawmill'}], extra:[{x:13, z:-5, out:PI/2, route:'#S*5'}]},
-  {icon:'👨‍👩‍👧', route:'S @stop S L L S @stop S R R S @stop S @farm', counted:true, spare:{straight:1}, train:['steam','coach','coach'],
-    goals:[{people:'farm'}], obs:[['tree',13,-2],['tree',14.5,-4]]},
-  {icon:'🏭', route:'S @forest S @sawmill S R R S @mine S @factory', counted:true, spare:{straight:1}, train:['diesel','logs','coal'],
-    goals:[{cargo:'logs', from:'forest', to:'sawmill'}, {cargo:'coal', from:'mine', to:'factory'}], obs:[['rock',15,-1.5],['tree',16.5,0]]},
-  // one long bridge over two railways
-  {icon:'🌁', route:'S S UP S S S DN S @town', counted:true, spare:{straight:1}, train:['bullet'], goals:[{reach:'town'}],
-    extra:[{x:11, z:-5, out:PI/2, route:'#S*5'}, {x:15, z:-5, out:PI/2, route:'#S*5'}]},
-  {icon:'🐄', route:'S @stop S R R @farm S L L S @market', counted:true, spare:{straight:1}, train:['steam','coach','animals'],
-    goals:[{people:'market'}, {cargo:'animals', from:'farm', to:'market'}], obs:[['pond',14,3,1.6]]},
-  {icon:'🏆', route:'S @mine S UP S DN S @factory S R R S @stop S L L S @town', counted:true, spare:{straight:1}, train:['diesel','coal','coach'],
-    goals:[{cargo:'coal', from:'mine', to:'factory'}, {people:'town'}], extra:[{x:13, z:-5, out:PI/2, route:'#S*5'}],
-    obs:[['house',26,-2.5],['tree',22,5]]},
+  // ---- harder levels: each one adds a new challenge on top of the last ----
+  // 13: a two-storey bridge. The railway already climbs over a hump, so you must go up two levels to cross it.
+  {icon:'⛰️', route:'S S UP UP S DN DN S @town', counted:true, spare:{straight:1}, train:['steam','coach'], goals:[{reach:'town'}],
+    extra:[{x:15, z:-7, out:PI/2, route:'#S #UP #S #DN #S'}]},
+  // 14: a maze with exactly the right pieces, none spare
+  {icon:'🧩', route:'S R R S S L L S L L S S R R S @town', counted:true, spare:{}, train:['diesel','coach'], goals:[{reach:'town'}],
+    obs:[['rock',8,0],['rock',10.5,0],['rock',13,0],['tree',6,-3],['tree',9,-3],['tree',12,-3],['tree',15,-3],['tree',18,-3],['pond',10.7,5,1.5]]},
+  // 15: the sawmill comes before the forest, so build a loop and go round twice
+  {icon:'🔄', loop:true, route:'S @sawmill R R R R S @forest S R R R R', counted:true, spare:{}, train:['diesel','logs'],
+    goals:[{cargo:'logs', from:'forest', to:'sawmill'}], obs:[['pond',3,2.83,1.2]]},
+  // 16: a passing loop: logs on one branch, sawmill on the other. Tap the other switch arrow on lap two.
+  {icon:'🔀', loop:true, route:'S #Y R S @forest S R #Y:2 R R S R R #S*9 #R #R #S #R #R >2.2 L S @sawmill S L',
+    counted:true, spare:{straight:1}, train:['diesel','logs'], goals:[{cargo:'logs', from:'forest', to:'sawmill'}]},
+  // 17: two bridges (over a railway, then over a pond) with a corner between, exact pieces
+  {icon:'🌉', route:'S UP S DN @stop R R UP S S DN L L S @town', counted:true, spare:{}, train:['diesel','coach'],
+    goals:[{people:'town'}], extra:[{x:9, z:-5, out:PI/2, route:'#S*5'}], obs:[['pond',18.83,8.83,1.6],['tree',21,4]]},
+  // 18: passing loop with people on the way back and coal across the switch
+  {icon:'⛏️', loop:true, route:'S #Y R S @mine S R #Y:2 R R S R R #S*2 @stop #S*2 @town #S*3 R R S R R >2.2 L S @factory S L',
+    counted:true, spare:{}, train:['diesel','coal','coach'], goals:[{cargo:'coal', from:'mine', to:'factory'}, {people:'town'}]},
+  // 19: build the whole passing loop yourself: logs and sheep
+  {icon:'🐑', loop:true, route:'S #Y R S @forest S R #Y:2 R R S R R S S @sawmill S S @market S S S R R S R R >2.2 L S @farm S L',
+    counted:true, spare:{}, train:['diesel','logs','animals'],
+    goals:[{cargo:'logs', from:'forest', to:'sawmill'}, {cargo:'animals', from:'farm', to:'market'}], obs:[['tree',4,4.6],['tree',13,4.8],['tree',23,4]]},
+  // 20: grand final: the whole loop, two cargo jobs and a bridge over a railway
+  {icon:'🏆', loop:true, route:'S #Y R S @forest S R #Y:2 R R S R R S @sawmill UP S DN @factory S R R S R R >2.2 L S @mine S L',
+    counted:true, spare:{}, train:['diesel','logs','coal'],
+    goals:[{cargo:'logs', from:'forest', to:'sawmill'}, {cargo:'coal', from:'mine', to:'factory'}],
+    extra:[{x:9, z:4.66, out:PI/2, route:'#S*5'}], obs:[['tree',4,4.6],['pond',14,4.6,1.2],['tree',23,4]]},
 ];
 
 function genLevel(L){
