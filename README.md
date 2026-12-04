@@ -2,6 +2,8 @@
 
 A wooden train-track builder for little engineers, made for the iPad browser.
 
+![Driving the train in Choo Choo Tracks](screenshot.jpg)
+
 - **Build:** lay tracks from the top, like a wooden train set. The pieces snap together, Y-switches make branches, and 🪄 finishes a loop.
 - **Garage:** put a train together and paint it.
 - **Drive:** drive the train with the lever, choose a direction at each switch, and pick up passengers at the stations.
